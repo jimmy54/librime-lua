@@ -403,8 +403,8 @@ namespace KeyEventReg {
 namespace EngineReg {
   typedef Engine T;
 
-  static void apply_schema(T *engine, Schema &schema) {
-    engine->ApplySchema(&schema);
+  static void apply_schema(T *engine, the<Schema> &schema) {
+    engine->ApplySchema(schema.release());
   }
 
   static const luaL_Reg funcs[] = {
@@ -588,8 +588,8 @@ namespace CompositionReg {
 namespace SchemaReg {
   typedef Schema T;
 
-  an<T> make(const string &schema_id){
-    return New<T>(schema_id ) ;
+  the<T> make(const string &schema_id) {
+    return std::unique_ptr<T>(new T(schema_id));
   };
 
   static const luaL_Reg funcs[] = {
@@ -1328,20 +1328,18 @@ namespace MemoryReg {
   int raw_make(lua_State *L) {
     // TODO: fix the memory leak
     C_State C;
-
     int n = lua_gettop(L);
     Lua *lua = Lua::from_state(L);
-    Engine *engine = LuaType<Engine *>::todata(L, 1);
-    Schema *schema = LuaType<Schema *>::todata(L, 2);
-    string ns = "translator";
-    if (n == 3)
-      ns = LuaType<string>::todata(L, 3, &C);
+    if (1 > n)
+      return 0;
 
-    Ticket translatorTicket;
-    translatorTicket.engine = engine;
-    translatorTicket.name_space = ns;
-    translatorTicket.schema = schema;
-    translatorTicket.klass = "lua_translator";
+    Engine *engine= LuaType<Engine *>::todata(L, 1);
+    Ticket translatorTicket(engine,"translator");
+    translatorTicket.schema = & (LuaType<Schema &>::todata(L, 2) );
+
+    if (3 <= n)
+      translatorTicket.name_space = LuaType<string>::todata(L, 3, &C);
+
     an<T> memoli = New<T>(lua, translatorTicket);
     LuaType<an<T>>::pushdata(L, memoli);
     return 1;
@@ -1507,6 +1505,7 @@ namespace KeySequenceReg {
 
   static const luaL_Reg methods[] = {
     { "parse", WRAPMEM(T::Parse) },
+    { "repr", WRAPMEM(T::repr) },
     { "toKeyEvent", WRAP(toKeyEvent) },
     { NULL, NULL },
   };
@@ -1649,4 +1648,7 @@ void types_init(lua_State *L) {
   EXPORT(SwitcherReg, L);
   LogReg::init(L);
   RimeApiReg::init(L);
+
+  export_type(L, LuaType<the<SchemaReg::T>>::name(), LuaType<the<SchemaReg::T>>::gc,
+              SchemaReg::funcs, SchemaReg::methods, SchemaReg::vars_get, SchemaReg::vars_set);
 }
