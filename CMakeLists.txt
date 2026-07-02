@@ -23,7 +23,12 @@ else()
   if(WIN32)
     set_property(SOURCE ${LUA_SRC} PROPERTY COMPILE_DEFINITIONS LUA_BUILD_AS_DLL)
   else()
-    set_property(SOURCE ${LUA_SRC} PROPERTY COMPILE_DEFINITIONS LUA_USE_POSIX;LUA_USE_DLOPEN)
+    # iOS 不提供 C 'system()'，需定义 LUA_USE_IOS 让 loslib.c 走 os.execute 桩实现
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+      set_property(SOURCE ${LUA_SRC} PROPERTY COMPILE_DEFINITIONS LUA_USE_POSIX;LUA_USE_DLOPEN;LUA_USE_IOS)
+    else()
+      set_property(SOURCE ${LUA_SRC} PROPERTY COMPILE_DEFINITIONS LUA_USE_POSIX;LUA_USE_DLOPEN)
+    endif()
     execute_process(
       COMMAND ${CMAKE_C_COMPILER} -print-multiarch
       OUTPUT_VARIABLE multiarch
